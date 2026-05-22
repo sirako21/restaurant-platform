@@ -1,0 +1,515 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ──────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  CHEF
+  WAITER
+  CASHIER
+  DELIVERY
+  CUSTOMER
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+  QR_ORDER
+}
+
+enum PaymentMethod {
+  CASH
+  TELEBIRR
+  CHAPA
+  STRIPE
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum InventoryUnit {
+  KG
+  GRAM
+  LITER
+  ML
+  PIECE
+  BOX
+  PACK
+}
+
+enum NotificationType {
+  ORDER
+  RESERVATION
+  INVENTORY
+  SYSTEM
+  PROMOTION
+}
+
+// ─── MODELS ─────────────────────────────────────────────
+
+model Restaurant {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logo        String?
+  coverImage  String?
+  address     String
+  city        String
+  state       String?
+  country     String   @default("Ethiopia")
+  phone       String
+  email       String
+  website     String?
+  latitude    Float?
+  longitude   Float?
+  currency    String   @default("ETB")
+  timezone    String   @default("Africa/Addis_Ababa")
+  isActive    Boolean  @default(true)
+  openingTime String?
+  closingTime String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users        User[]
+  categories   Category[]
+  menuItems    MenuItem[]
+  orders       Order[]
+  tables       RestaurantTable[]
+  reservations Reservation[]
+  inventory    InventoryItem[]
+  suppliers    Supplier[]
+  coupons      Coupon[]
+  reviews      Review[]
+  expenses     Expense[]
+  staff        Staff[]
+
+  @@map("restaurants")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  role          UserRole @default(CUSTOMER)
+  isActive      Boolean  @default(true)
+  emailVerified Boolean  @default(false)
+  lastLogin     DateTime?
+  restaurantId  String?
+  loyaltyPoints Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  restaurant    Restaurant? @relation(fields: [restaurantId], references: [id])
+  orders        Order[]
+  reservations  Reservation[]
+  reviews       Review[]
+  notifications Notification[]
+  addresses     Address[]
+  wishlist      Wishlist[]
+  activityLogs  ActivityLog[]
+  staff         Staff?
+
+  @@map("users")
+}
+
+model Staff {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  restaurantId String
+  position     String
+  salary       Float?
+  hireDate     DateTime @default(now())
+  isActive     Boolean  @default(true)
+  schedule     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("staff")
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  label     String  @default("Home")
+  address   String
+  city      String
+  state     String?
+  zipCode   String?
+  country   String  @default("Ethiopia")
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("addresses")
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String
+  description  String?
+  image        String?
+  icon         String?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  restaurantId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  menuItems  MenuItem[]
+
+  @@unique([slug, restaurantId])
+  @@map("categories")
+}
+
+model MenuItem {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String
+  description     String?
+  price           Float
+  comparePrice    Float?
+  images          String[]
+  categoryId      String
+  restaurantId    String
+  isAvailable     Boolean  @default(true)
+  isFeatured      Boolean  @default(false)
+  isVegetarian    Boolean  @default(false)
+  isVegan         Boolean  @default(false)
+  isGlutenFree    Boolean  @default(false)
+  spiceLevel      Int      @default(0)
+  preparationTime Int?
+  calories        Int?
+  protein         Float?
+  carbs           Float?
+  fat             Float?
+  ingredients     String[]
+  allergens       String[]
+  tags            String[]
+  sortOrder       Int      @default(0)
+  rating          Float    @default(0)
+  reviewCount     Int      @default(0)
+  orderCount      Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category   Category   @relation(fields: [categoryId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  variants   MenuVariant[]
+  orderItems OrderItem[]
+  reviews    Review[]
+  wishlist   Wishlist[]
+
+  @@unique([slug, restaurantId])
+  @@map("menu_items")
+}
+
+model MenuVariant {
+  id         String  @id @default(cuid())
+  menuItemId String
+  name       String
+  price      Float
+  isDefault  Boolean @default(false)
+
+  menuItem   MenuItem    @relation(fields: [menuItemId], references: [id])
+  orderItems OrderItem[]
+
+  @@map("menu_variants")
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique
+  userId          String
+  restaurantId    String
+  type            OrderType     @default(DINE_IN)
+  status          OrderStatus   @default(PENDING)
+  subtotal        Float
+  tax             Float         @default(0)
+  deliveryFee     Float         @default(0)
+  discount        Float         @default(0)
+  total           Float
+  note            String?
+  tableId         String?
+  deliveryAddress String?
+  estimatedTime   Int?
+  couponId        String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user       User              @relation(fields: [userId], references: [id])
+  restaurant Restaurant        @relation(fields: [restaurantId], references: [id])
+  table      RestaurantTable?  @relation(fields: [tableId], references: [id])
+  coupon     Coupon?           @relation(fields: [couponId], references: [id])
+  items      OrderItem[]
+  payment    Payment?
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  menuItemId  String
+  variantId   String?
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+  note        String?
+
+  order    Order        @relation(fields: [orderId], references: [id])
+  menuItem MenuItem     @relation(fields: [menuItemId], references: [id])
+  variant  MenuVariant? @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  orderId       String        @unique
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Float
+  currency      String        @default("ETB")
+  transactionId String?
+  metadata      Json?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@map("payments")
+}
+
+model RestaurantTable {
+  id           String      @id @default(cuid())
+  number       Int
+  capacity     Int
+  status       TableStatus @default(AVAILABLE)
+  qrCode       String?
+  floor        String?
+  restaurantId String
+  isActive     Boolean     @default(true)
+
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  orders       Order[]
+  reservations Reservation[]
+
+  @@unique([number, restaurantId])
+  @@map("tables")
+}
+
+model Reservation {
+  id           String            @id @default(cuid())
+  userId       String
+  restaurantId String
+  tableId      String?
+  date         DateTime
+  time         String
+  partySize    Int
+  status       ReservationStatus @default(PENDING)
+  note         String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id])
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id])
+  table      RestaurantTable? @relation(fields: [tableId], references: [id])
+
+  @@map("reservations")
+}
+
+model InventoryItem {
+  id           String        @id @default(cuid())
+  name         String
+  sku          String?
+  quantity     Float
+  unit         InventoryUnit
+  minQuantity  Float         @default(0)
+  costPerUnit  Float         @default(0)
+  supplierId   String?
+  restaurantId String
+  lastRestocked DateTime?
+  expiryDate   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  supplier   Supplier?  @relation(fields: [supplierId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("inventory")
+}
+
+model Supplier {
+  id           String   @id @default(cuid())
+  name         String
+  contactName  String?
+  email        String?
+  phone        String
+  address      String?
+  restaurantId String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id])
+  inventory  InventoryItem[]
+
+  @@map("suppliers")
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  userId       String
+  menuItemId   String?
+  restaurantId String
+  rating       Int
+  comment      String?
+  images       String[]
+  isApproved   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id])
+  menuItem   MenuItem?  @relation(fields: [menuItemId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("reviews")
+}
+
+model Coupon {
+  id           String   @id @default(cuid())
+  code         String
+  description  String?
+  discountType String   @default("percentage")
+  value        Float
+  minOrder     Float    @default(0)
+  maxDiscount  Float?
+  usageLimit   Int?
+  usedCount    Int      @default(0)
+  restaurantId String
+  isActive     Boolean  @default(true)
+  validFrom    DateTime @default(now())
+  validUntil   DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  orders     Order[]
+
+  @@unique([code, restaurantId])
+  @@map("coupons")
+}
+
+model Expense {
+  id           String   @id @default(cuid())
+  title        String
+  amount       Float
+  category     String
+  description  String?
+  date         DateTime @default(now())
+  restaurantId String
+  createdAt    DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("expenses")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  data      Json?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+model Wishlist {
+  id         String   @id @default(cuid())
+  userId     String
+  menuItemId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id])
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@unique([userId, menuItemId])
+  @@map("wishlists")
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("activity_logs")
+}
